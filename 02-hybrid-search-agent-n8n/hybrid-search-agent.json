@@ -1,0 +1,474 @@
+{
+  "name": "Hybrid Local Search Agent - Weather Search Final",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "id": "81bf0f7e-f34d-46d4-9246-dc79baec31f0",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [-4208, 224],
+      "webhookId": "9f3f674e-3d08-4ccf-adb4-5de26ebbbc04"
+    },
+    {
+      "parameters": {
+        "jsCode": "const q = $json.chatInput || \"\";\nconst normalized = q.trim();\n\nconst weatherPattern = /(날씨|기온|온도|비|눈|강수|바람|습도)/i;\nconst locationPattern = /(현재\\s*위치|내\\s*위치|어디야|어디지|위치)/i;\nconst latestPattern = /(최신|실시간|뉴스|일보|최근|주가|환율|교통|실시간가)/i;\nconst placePattern = /(병원|대형병원|마트|카페|식국)/i;\n\nconst explicitLocationPattern =\n/([가-힣]+시|[가-힣]+군|[가-힣]+구|서울|부산|대전|대구|인천|광주|인수|인종|제주)/;\n\nconst isWeatherQuery = weatherPattern.test(normalized);\nconst isLocationQuery = locationPattern.test(normalized);\nconst isLatestQuery = latestPattern.test(normalized) || placePattern.test(normalized);\nconst hasExplicitLocation = explicitLocationPattern.test(normalized);\n\nlet queryType = \"general\";\n\nif (isWeatherQuery) queryType = \"weather\";\nelse if (isLocationQuery) queryType = \"location\";\nelse if (isLatestQuery) queryType = \"latest\";\n\nconst requiresSearch =\n  isLatestQuery ||\n  isWeatherQuery ||\n  isLocationQuery;\n\nreturn [{\n  chatInput: normalized,\n  lat: $json.lat ?? \"\",\n  lon: $json.lon ?? \"\",\n  locationName: $json.locationName ?? \"선문대학교\",\n  rawAddress: $json.rawAddress ?? \"충청남도 아산시 탕정면 선문로 221\",\n  accuracy: $json.accuracy ?? \"\",\n  requires_search: requiresSearch,\n  query_type: queryType,\n  has_explicit_location: hasExplicitLocation,\n  is_weather_query: isWeatherQuery,\n  is_location_query: isLocationQuery,\n  needs_latest: isLatestQuery\n}];"
+      },
+      "id": "531e1d65-ece7-47e4-aebe-0c57d83fd99e",
+      "name": "Intent Classifier",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-3968, 224]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "search-required-condition",
+              "leftValue": "={{ $json.requires_search }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9fa8303d-1d5b-4f33-aff0-59ba3c42eb1a",
+      "name": "If Search Required",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-3760, 224]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "edit-chatInput", "name": "chatInput", "value": "={{ $item(0).$node[\"Intent Classifier\"].json.chatInput }}", "type": "string" },
+            { "id": "edit-detected-location", "name": "detected_location", "value": "={{ $item(0).$node[\"Intent Classifier\"].json.locationName || '선문대학교' }}", "type": "string" },
+            { "id": "edit-preferred-location", "name": "preferred_location", "value": "={{ $item(0).$node[\"Intent Classifier\"].json.locationName || '선문대학교' }}", "type": "string" },
+            { "id": "edit-location-confirm", "name": "location_needs_confirmation", "value": "={{ false }}", "type": "boolean" },
+            { "id": "edit-lat", "name": "lat", "value": "={{ $item(0).$node[\"Intent Classifier\"].json.lat || '36.7898' }}", "type": "string" },
+            { "id": "edit-lon", "name": "lon", "value": "={{ $item(0).$node[\"Intent Classifier\"].json.lon || '127.0018' }}", "type": "string" },
+            { "id": "edit-query-type", "name": "query_type", "value": "={{ $item(0).$node[\"Intent Classifier\"].json.query_type }}", "type": "string" },
+            { "id": "edit-has-explicit-location", "name": "has_explicit_location", "value": "={{ $item(0).$node[\"Intent Classifier\"].json.has_explicit_location }}", "type": "boolean" },
+            { "id": "edit-is-weather-query", "name": "is_weather_query", "value": "={{ $item(0).$node[\"Intent Classifier\"].json.is_weather_query }}", "type": "boolean" },
+            { "id": "edit-is-location-query", "name": "is_location_query", "value": "={{ $item(0).$node[\"Intent Classifier\"].json.is_location_query }}", "type": "boolean" },
+            { "id": "edit-source-type", "name": "source_type", "value": "search", "type": "string" },
+            { "id": "edit-raw-address", "name": "rawAddress", "value": "={{ $item(0).$node[\"Intent Classifier\"].json.locationName || '선문대학교' }}", "type": "string" },
+            { "id": "edit-accuracy", "name": "accuracy", "value": "={{ $item(0).$node[\"Intent Classifier\"].json.accuracy || '' }}", "type": "string" },
+            { "id": "edit-map-url", "name": "map_url", "value": "=={{ 'https://map.naver.com/p/search/' + encodeURIComponent($item(0).$node[\"Intent Classifier\"].json.locationName || '선문대학교') }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-3520, 96],
+      "id": "e4ced5fe-a005-409e-a5f7-10371f6636d1",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [
+            { "id": "weather-condition", "leftValue": "={{ $json.is_weather_query }}", "rightValue": true, "operator": { "type": "boolean", "operation": "true", "singleValue": true } }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "08213fe5-d6f3-4084-ae6b-276a856479e9",
+      "name": "If Weather Query",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-3296, 96]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [
+            { "id": "location-condition", "leftValue": "={{ $json.is_location_query }}", "rightValue": true, "operator": { "type": "boolean", "operation": "true", "singleValue": true } }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6c24e23d-9539-4af0-bdbf-9c1a966686fa",
+      "name": "If Location Query",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-3056, 256]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "=현재 위치 안내 전용 응답을 작성하라.\n현재 위치는 {{ $json.preferred_location }} 이다.\n반드시 두 줄 형식으로 답하라.\n첫 줄: 현재 위치는 {{ $json.preferred_location }} 입니다.\n둘째 줄: 네이버 지도: {{ $json.map_url }}\n그 외 문장을 추가하지 마라.",
+          "maxIterations": 2
+        }
+      },
+      "id": "d70a76d4-0656-4cf9-8b18-e53a0e4b7c88",
+      "name": "AI Agent Location",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [-2816, 256]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [
+            { "id": "has-coordinates-condition", "leftValue": "={{ !!$json.lat && !!$json.lon }}", "rightValue": true, "operator": { "type": "boolean", "operation": "true", "singleValue": true } }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9dc03da7-89a3-4382-a9b0-57e64c2b4e63",
+      "name": "If Has Coordinates",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-3056, 32]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "direct-chatInput", "name": "chatInput", "value": "={{ $item(0).$node[\"Edit Fields\"].json.chatInput }}", "type": "string" },
+            { "id": "direct-detected", "name": "detected_location", "value": "={{ $item(0).$node[\"Edit Fields\"].json.detected_location }}", "type": "string" },
+            { "id": "direct-preferred", "name": "preferred_location", "value": "={{ $item(0).$node[\"Edit Fields\"].json.preferred_location }}", "type": "string" },
+            { "id": "direct-lat", "name": "lat", "value": "={{ $item(0).$node[\"Edit Fields\"].json.lat }}", "type": "string" },
+            { "id": "direct-lon", "name": "lon", "value": "={{ $item(0).$node[\"Edit Fields\"].json.lon }}", "type": "string" },
+            { "id": "direct-raw", "name": "rawAddress", "value": "={{ $item(0).$node[\"Edit Fields\"].json.rawAddress || '' }}", "type": "string" },
+            { "id": "direct-accuracy", "name": "accuracy", "value": "={{ $item(0).$node[\"Edit Fields\"].json.accuracy || '' }}", "type": "string" },
+            { "id": "direct-confirm", "name": "location_needs_confirmation", "value": "={{ false }}", "type": "boolean" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "09d64d0a-a70c-48c9-8e43-8e17b8b0ef49",
+      "name": "Prepare Direct Weather Coordinates",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-2816, -64]
+    },
+    {
+      "parameters": {
+        "jsCode": "const q = $json.chatInput || '';\n\nconst cleaned = q\n  .replace(/날씨|기온|온도|비|눈|강수|바람|습도|알려줘|이나|좀/g, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim();\n\nreturn [{\n  ...$json,\n  location_query: cleaned || $json.preferred_location || '선문대학교'\n}];"
+      },
+      "id": "241770dc-4a0b-4a0a-a95a-e545186cbfd3",
+      "name": "Extract Location Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-2816, 112]
+    },
+    {
+      "parameters": {
+        "url": "=https://geocoding-api.open-meteo.com/v1/search?name={{ encodeURIComponent($json.location_query) }}&count=1&language=ko&format=json",
+        "options": {}
+      },
+      "id": "335ca8bb-670c-4b16-ab8b-d0f70f91883d",
+      "name": "Geocode Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-2576, 112]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [
+            { "id": "geocode-success-condition", "leftValue": "={{ !!$json.results && $json.results.length > 0 }}", "rightValue": true, "operator": { "type": "boolean", "operation": "true", "singleValue": true } }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0c2669fe-ba4c-482a-bfba-128989120f4a",
+      "name": "If Geocode Success",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-2336, 112]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "merge-chatInput", "name": "chatInput", "value": "={{ $item(0).$node[\"Extract Location Query\"].json.chatInput }}", "type": "string" },
+            { "id": "merge-detected", "name": "detected_location", "value": "={{ $json.results[0].name + (($json.results[0].admin1 || $json.results[0].country) ? ' ' + ($json.results[0].admin1 || $json.results[0].country) : '') }}", "type": "string" },
+            { "id": "merge-preferred", "name": "preferred_location", "value": "={{ $json.results[0].name + (($json.results[0].admin1 || $json.results[0].country) ? ' ' + ($json.results[0].admin1 || $json.results[0].country) : '') }}", "type": "string" },
+            { "id": "merge-lat", "name": "lat", "value": "={{ $json.results[0].latitude }}", "type": "string" },
+            { "id": "merge-lon", "name": "lon", "value": "={{ $json.results[0].longitude }}", "type": "string" },
+            { "id": "merge-raw", "name": "rawAddress", "value": "={{ $json.results[0].name + ', ' + ($json.results[0].admin1 || '') + ', ' + ($json.results[0].country || '') }}", "type": "string" },
+            { "id": "merge-confirm", "name": "location_needs_confirmation", "value": "={{ false }}", "type": "boolean" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "345e2f14-c206-44ad-b3db-43acdae6049d",
+      "name": "Merge Weather Coordinates",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-2096, 48]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.open-meteo.com/v1/forecast?latitude={{ $json.lat }}&longitude={{ $json.lon }}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&timezone=Asia%2FSeoul",
+        "options": {}
+      },
+      "id": "f71e27cc-8c02-4aa5-9951-7ee8c02dd92a",
+      "name": "Weather API Request Direct",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-2576, -16]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.open-meteo.com/v1/forecast?latitude={{ $json.lat }}&longitude={{ $json.lon }}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&timezone=Asia%2FSeoul",
+        "options": {}
+      },
+      "id": "9339ec8d-ca05-45c4-a677-dc8deff12cbf",
+      "name": "Weather API Request Geocoded",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-1856, 48]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "directctx-chatInput", "name": "chatInput", "value": "={{ $item(0).$node[\"Prepare Direct Weather Coordinates\"].json.chatInput }}", "type": "string" },
+            { "id": "directctx-detected", "name": "detected_location", "value": "={{ $item(0).$node[\"Prepare Direct Weather Coordinates\"].json.detected_location }}", "type": "string" },
+            { "id": "directctx-preferred", "name": "preferred_location", "value": "={{ $item(0).$node[\"Prepare Direct Weather Coordinates\"].json.preferred_location }}", "type": "string" },
+            { "id": "directctx-confirm", "name": "location_needs_confirmation", "value": "={{ false }}", "type": "boolean" },
+            { "id": "directctx-api", "name": "api_response", "value": "={{ JSON.stringify($json) }}", "type": "string" },
+            { "id": "directctx-source", "name": "source_type", "value": "weather_api", "type": "string" },
+            { "id": "directctx-raw", "name": "rawAddress", "value": "={{ $item(0).$node[\"Prepare Direct Weather Coordinates\"].json.rawAddress || '' }}", "type": "string" },
+            { "id": "directctx-accuracy", "name": "accuracy", "value": "={{ $item(0).$node[\"Prepare Direct Weather Coordinates\"].json.accuracy || '' }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a377aac0-22bd-4ad9-b1e9-f5a0294f107f",
+      "name": "Set Weather Context Direct",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-2336, -16]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "geoctx-chatInput", "name": "chatInput", "value": "={{ $item(0).$node[\"Merge Weather Coordinates\"].json.chatInput }}", "type": "string" },
+            { "id": "geoctx-detected", "name": "detected_location", "value": "={{ $item(0).$node[\"Merge Weather Coordinates\"].json.detected_location }}", "type": "string" },
+            { "id": "geoctx-preferred", "name": "preferred_location", "value": "={{ $item(0).$node[\"Merge Weather Coordinates\"].json.preferred_location }}", "type": "string" },
+            { "id": "geoctx-confirm", "name": "location_needs_confirmation", "value": "={{ false }}", "type": "boolean" },
+            { "id": "geoctx-api", "name": "api_response", "value": "={{ JSON.stringify($json) }}", "type": "string" },
+            { "id": "geoctx-source", "name": "source_type", "value": "weather_api", "type": "string" },
+            { "id": "geoctx-raw", "name": "rawAddress", "value": "={{ $item(0).$node[\"Merge Weather Coordinates\"].json.rawAddress || '' }}", "type": "string" },
+            { "id": "geoctx-accuracy", "name": "accuracy", "value": "={{ $item(0).$node[\"Merge Weather Coordinates\"].json.accuracy || '' }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ad3a3769-e7b3-4316-8fce-bde75f428ea6",
+      "name": "Set Weather Context Geocoded",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-1616, 48]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ '질문: ' + $json.chatInput + '\\n날씨 API 응답: ' + $json.api_response }}",
+        "options": {
+          "systemMessage": "=당신은 날씨 전용 응답 도우미이다.\n\nweather_code 기준\n0 = 맑음\n1~3 = 구름\n45~48 = 안개\n51~67 = 비\n71~77 = 눈\n80~82 = 소나기\n95 = 폭풍\n\n기준 위치는 {{ $json.preferred_location }} 이다.\nAPI 데이터를 기반으로 현재 날씨를 설명하라.\n\n반드시 포함\n- 기온\n- 습도\n- 강수\n- 바람\n\n데이터가 없으면 없다고 말하라.\n답변을 간결하게 작성하라.",
+          "maxIterations": 3
+        }
+      },
+      "id": "d9ea7195-26c9-43d7-856e-fb93f2a36ee0",
+      "name": "AI Agent Weather",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [-1280, -16]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "need-location-output", "name": "output", "value": "지역을 찾지 못했습니다. 예: 서울 날씨 부산 날씨 아산 날씨 처럼 지역명을 함께 입력해 주세요.", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "08673701-d5b0-43c4-80f2-b58a754de77a",
+      "name": "Set Need Location",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-2096, 208]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "search-chatinput", "name": "chatInput", "value": "={{ $json.chatInput }}", "type": "string" },
+            { "id": "search-detected-location", "name": "detected_location", "value": "={{ $json.detected_location }}", "type": "string" },
+            { "id": "search-preferred-location", "name": "preferred_location", "value": "={{ $json.preferred_location }}", "type": "string" },
+            { "id": "search-query-type", "name": "query_type", "value": "={{ $json.query_type }}", "type": "string" },
+            { "id": "search-raw-address", "name": "rawAddress", "value": "={{ $json.rawAddress || '' }}", "type": "string" },
+            { "id": "search-location-needed", "name": "location_needs_confirmation", "value": "={{ $json.location_needs_confirmation }}", "type": "boolean" },
+            { "id": "search-map-url", "name": "map_url", "value": "=={{ $json.map_url || ('https://map.naver.com/p/search/' + encodeURIComponent($json.preferred_location || '선문대학교')) }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-2816, 384],
+      "id": "300032db-98a5-42b4-bb47-d469ea346d1e",
+      "name": "Set Search Context"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "=기본 위치는 선문대학교(충남 아산)이다.\n감지 위치는 {{ $json.detected_location }}이다.\n우선 추천 위치는 {{ $json.preferred_location }}이다.\n질문 유형은 {{ $json.query_type }} 이다.\n상세 주소 정보가 있으면 {{ $json.rawAddress }} 를 참고하라.\n현재 위치/내 위치를 묻는 질문이면 현재 위치는 {{ $json.preferred_location }} 이라고 답하고, 네이버 지도 URL도 함께 제공하라: {{ $json.map_url }}\n사용자가 지역을 직접 명시하면 그 지역을 우선하라.\n최신 정보 질문이면 검색 결과를 바탕으로 간결하고 정확하게 답변하라.\n검색 결과가 부족하거나 불확실하면 추측이라고 밝히고, 일반 정보와 공식 확인 필요성을 함께 안내하라.\n답변을 간결하고 정확하게 작성하라.",
+          "maxIterations": 2
+        }
+      },
+      "id": "7f28c1f0-d78c-4e83-9af9-78afeaabceb2",
+      "name": "AI Agent Search",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [-2544, 384]
+    },
+    {
+      "parameters": {
+        "options": { "gl": "kr", "hl": "ko" }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolSerpApi",
+      "typeVersion": 1,
+      "position": [-2400, 576],
+      "id": "194ca78a-5bed-4993-a7f0-6e5e914ef5ca",
+      "name": "SerpAPI",
+      "credentials": {
+        "serpApi": { "id": "cbziNF4XhwraZpp0", "name": "SerpAPI account" }
+      }
+    },
+    {
+      "parameters": {
+        "model": "llama3.1:8b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [-2544, 640],
+      "id": "4f440b15-c5d2-4c22-8956-3fc8cd20ae6e",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": { "id": "YLVP1WUJQbLMV0NZ", "name": "Ollama account 2" }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "general-chatInput", "name": "chatInput", "value": "={{ $json.chatInput }}", "type": "string" },
+            { "id": "general-source-type", "name": "source_type", "value": "direct", "type": "string" },
+            { "id": "general-map-url", "name": "map_url", "value": "=={{ 'https://map.naver.com/p/search/' + encodeURIComponent('선문대학교') }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-3520, 352],
+      "id": "96d5bc3a-c2c0-4cfe-994e-6cc62ea2a977",
+      "name": "Set General Meta"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "=기본 위치는 선문대학교(충남 아산)이다.\n일반 지식 질문은 검색 없이 바로 답변하라.\n사용자가 '현재 내 위치', '내 위치'처럼 위치를 물으면 반드시 현재 위치는 충청남도 아산에 있습니다. 와 함께 네이버 지도 URL {{ $json.map_url }} 도 제공하라.\n사용자가 위치를 명시하지 않은 일반 질문은 충청남도 아산을 기준으로 이해할 수 있는 경우에만 그렇게 해석하라.\n최신 정보가 필요한 질문처럼 보이면 단정 짓지 말고 최신 검색이 필요할 수 있다고 짧게 언급하라.",
+          "maxIterations": 3
+        }
+      },
+      "id": "64510e2b-b3a3-4fd2-9da8-f691ef8e8ad4",
+      "name": "AI Agent General",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [-3312, 368]
+    },
+    {
+      "parameters": {
+        "model": "llama3.1:8b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [-3312, 576],
+      "id": "c50b9230-1e1a-45b8-bff2-74d294c49f7d",
+      "name": "Ollama Chat Model1",
+      "credentials": {
+        "ollamaApi": { "id": "YLVP1WUJQbLMV0NZ", "name": "Ollama account 2" }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": { "main": [[{ "node": "Intent Classifier", "type": "main", "index": 0 }]] },
+    "Intent Classifier": { "main": [[{ "node": "If Search Required", "type": "main", "index": 0 }]] },
+    "If Search Required": { "main": [[{ "node": "Edit Fields", "type": "main", "index": 0 }], [{ "node": "Set General Meta", "type": "main", "index": 0 }]] },
+    "Edit Fields": { "main": [[{ "node": "If Weather Query", "type": "main", "index": 0 }]] },
+    "If Weather Query": { "main": [[{ "node": "If Has Coordinates", "type": "main", "index": 0 }], [{ "node": "If Location Query", "type": "main", "index": 0 }]] },
+    "If Location Query": { "main": [[{ "node": "AI Agent Location", "type": "main", "index": 0 }], [{ "node": "Set Search Context", "type": "main", "index": 0 }]] },
+    "If Has Coordinates": { "main": [[{ "node": "Prepare Direct Weather Coordinates", "type": "main", "index": 0 }], [{ "node": "Extract Location Query", "type": "main", "index": 0 }]] },
+    "Prepare Direct Weather Coordinates": { "main": [[{ "node": "Weather API Request Direct", "type": "main", "index": 0 }]] },
+    "Extract Location Query": { "main": [[{ "node": "Geocode Request", "type": "main", "index": 0 }]] },
+    "Geocode Request": { "main": [[{ "node": "If Geocode Success", "type": "main", "index": 0 }]] },
+    "If Geocode Success": { "main": [[{ "node": "Merge Weather Coordinates", "type": "main", "index": 0 }], [{ "node": "Set Need Location", "type": "main", "index": 0 }]] },
+    "Merge Weather Coordinates": { "main": [[{ "node": "Weather API Request Geocoded", "type": "main", "index": 0 }]] },
+    "Weather API Request Direct": { "main": [[{ "node": "Set Weather Context Direct", "type": "main", "index": 0 }]] },
+    "Weather API Request Geocoded": { "main": [[{ "node": "Set Weather Context Geocoded", "type": "main", "index": 0 }]] },
+    "Set Weather Context Direct": { "main": [[{ "node": "AI Agent Weather", "type": "main", "index": 0 }]] },
+    "Set Weather Context Geocoded": { "main": [[{ "node": "AI Agent Weather", "type": "main", "index": 0 }]] },
+    "Set Search Context": { "main": [[{ "node": "AI Agent Search", "type": "main", "index": 0 }]] },
+    "SerpAPI": { "ai_tool": [[{ "node": "AI Agent Search", "type": "ai_tool", "index": 0 }]] },
+    "Ollama Chat Model": { "ai_languageModel": [[{ "node": "AI Agent Search", "type": "ai_languageModel", "index": 0 }, { "node": "AI Agent Weather", "type": "ai_languageModel", "index": 0 }, { "node": "AI Agent Location", "type": "ai_languageModel", "index": 0 }]] },
+    "Set General Meta": { "main": [[{ "node": "AI Agent General", "type": "main", "index": 0 }]] },
+    "Ollama Chat Model1": { "ai_languageModel": [[{ "node": "AI Agent General", "type": "ai_languageModel", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "1b12db48-50c9-4346-8cb3-1742ef222a89",
+  "meta": {
+    "instanceId": "16299e86ab9652d7c8205b158c1316b46669a0087631675bd9d7b7fc53a9d66e"
+  },
+  "id": "z5MSEXnONmGdvu0j",
+  "tags": []
+}

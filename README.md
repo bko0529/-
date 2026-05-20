@@ -7,3 +7,4 @@
 | # | 프로젝트 | 설명 | 기술 |
 |---|---------|------|------|
 | 01 | [Legal Analyzer](./01-legal-analyzer-n8n/) | 텔레그램 법률 상담 챗봇 | n8n, Ollama, 법령API |
+| 02 | [Hybrid Search Agent](./02-hybrid-search-agent-n8n/) | 날씨/위치/검색 통합 에이전트 | n8n, Ollama, Open-Meteo, SerpAPI |
