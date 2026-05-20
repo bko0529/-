@@ -1,0 +1,823 @@
+{
+  "name": "Legal Analyzer",
+  "nodes": [
+    {
+      "parameters": {
+        "chatId": "7316575199",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2064,
+        -176
+      ],
+      "id": "821543c2-a3fc-4e0e-a03b-a4340c3cdad1",
+      "name": "Send a text message",
+      "webhookId": "e9712e9b-ad87-45dd-8437-09926e6e1a6e",
+      "credentials": {
+        "telegramApi": {
+          "id": "pXESNrsY2k5nhIRH",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://www.law.go.kr/DRF/lawSearch.do",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "OC",
+              "value": "rlrpgkrtmavmfhwprxm11"
+            },
+            {
+              "name": "target",
+              "value": "prec"
+            },
+            {
+              "name": "type",
+              "value": "JSON"
+            },
+            {
+              "name": "query",
+              "value": "={{ $json.primary_keywords.filter(k => k.length > 1 && !/\\d/.test(k))[0] }}"
+            },
+            {
+              "name": "display",
+              "value": "10"
+            },
+            {
+              "name": "search",
+              "value": "2"
+            },
+            {
+              "name": "sort",
+              "value": "date"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        512,
+        -32
+      ],
+      "id": "f6ade695-205a-4c1a-9cde-24e0fd4b22ce",
+      "name": "Korean_Law_Search_API1",
+      "retryOnFail": false,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:latest",
+        "options": {
+          "temperature": 0.1,
+          "numCtx": 8192,
+          "format": "json"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        224
+      ],
+      "id": "019163e2-85d3-493f-85bb-c8d3b9f1207d",
+      "name": "Ollama Chat Model5",
+      "credentials": {
+        "ollamaApi": {
+          "id": "eCTlA0VevFupb5gc",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "maxItems": 5
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1136,
+        -288
+      ],
+      "id": "a6d472f5-8eaf-4537-8fe6-1e371d171246",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "PrecSearch.prec",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        928,
+        -288
+      ],
+      "id": "451c5555-fd8a-4b29-9075-6fcaa05fa6ea",
+      "name": "Split Out",
+      "alwaysOutputData": false,
+      "retryOnFail": false,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "url": "https://www.law.go.kr/DRF/lawService.do",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "OC",
+              "value": "rlrpgkrtmavmfhwprxm11"
+            },
+            {
+              "name": "target",
+              "value": "prec"
+            },
+            {
+              "name": "type",
+              "value": "JSON"
+            },
+            {
+              "name": "ID",
+              "value": "={{ $('Korean_Law_Search_API1').item.json.PrecSearch.prec['판례일련번호'] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1328,
+        -288
+      ],
+      "id": "326dd680-45fc-4b0c-8f58-cb299576f8b4",
+      "name": "Korean_Law_Search_API2",
+      "alwaysOutputData": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "llama3:8b",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1744,
+        -464
+      ],
+      "id": "9d9a6ea3-2bea-4034-a7ff-bc4234e200c4",
+      "name": "Ollama Chat Model6",
+      "credentials": {
+        "ollamaApi": {
+          "id": "eCTlA0VevFupb5gc",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=[입력 데이터]: \n{{ $json.result[0].message.text }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "당신은 법률 상담 데이터를 추출하는 전문가입니다. 출력은 반드시 다른 설명없이 순수한 JSON 형식이어야 합니다. 지켜야 할 JSON 구조: 1. \"summary\": 사건 요약 (문자열) 2. \"category\": 법률 분야 (민사, 형사 등) 3. \"primary_keywords\": 핵심 법률 용어 리스트 (배열) 4. \"legal_articles\": 관련 법령 조항 리스트 (배열) 5. \"expanded_question\": 구체적 분석을 위한 추가 질문 (문자열) 주의: 당신 문제 표현(예: 돈 떼먹히)을 반드시 법률 용어(예: 채무불이행, 사기)로 치환하여 키워드에 넣으세요.\n\"is_legal_query\": 사용자의 질문이 법률/판례 검색이 필요한 내용이면 true, 일상 대화나 장난이면 false (boolean)"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -96,
+        0
+      ],
+      "id": "4791e2d7-d501-4b25-a2fb-fe9f46e0f387",
+      "name": "Legal_Context_Analyzer"
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "={{ $json.PrecService?.판시사항 || $json.PrecService?.판결요지 || $json.PrecService?.판례내용 || \"\" }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1536,
+        -288
+      ],
+      "id": "a269d2ad-1a97-4146-ad2e-a785e85f088d",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=[사용자 상황 요약]: {{ $('Legal_Context_Analyzer').item.json.summary }}\n\n[참고 판례 전문]: {{ $json[\"PrecService\"][\"판례내용\"] }}\n\n[분석 요청 사항]\n1. 이 판례에서 핵심 법리가 사용자의 사례에 어떻게 적용되는가?\n2. 사용자의 사례에서 승소 또는 배상 가능성을 높여주는 유리한 증거/사실은 무엇인가?\n3. 반대로 주의해야 할 리스크나 과실 상계 요인은 무엇인가?\n4. 향후 사용자가 준비해야 할 논리나 자료를 단계별로 제시하라.",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "당신은 법률 분석 전문가입니다. 제공된 [사례 요약]과 [참고 판례]를 비교 분석하여 사용자에게 객관적인 조언을 제공하는 것이 임무입니다. 판례의 법리적 근거가 사례의 어떤 부분에 적용될 수 있는지 구체적으로 짚어주되, 법적 효력이 없는 공식 아님을 함께 명시하세요."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        3456,
+        800
+      ],
+      "id": "48224338-cf51-4ed1-915a-392ccac10cd3",
+      "name": "Basic LLM Chain3"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=### 🔍 의뢰인 상담 케이스: 분석 데이터\n\n**[1. 의뢰인 상황 요약]**\n{{ $node[\"Legal_Context_Analyzer\"].json[\"summary\"] }}\n\n**[2. 참고 판례 리스트]**\n{{ $json.map(item => \"사건번호: \" + item.사건번호 + \"\\n내용: \" + item.판례내용).join('\\n\\n---\\n\\n') }}\n\n---\n\n### ⚖️ 전략 수립 지시\n위의 **[1. 의뢰인 상황 요약]**을 바탕으로, **[3. 참고 판례 전문]**의 논리를 접목 대조하여 승소 전략을 수립하라. \n\n특히 판례의 **'판결 이유'** 부분에서 의뢰인의 상황과 100% 일치하거나 유리하게 해석될 수 있는 핵심 문구를 반드시 인용하여 대응 전략을 짜라. 상대방이 \"몰랐다\"거나 \"과실이다\"라고 주장할 경우 이를 무력화할 수 있는 법리적 반격 논리도 포함하라.\n\n판결문 정보가 없을 경우 함부로 특정 사실이나 숫자로 지어내지 말 것",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "# Role: 20년 경력의 대한민국 대형로펌 시니어 파트너 변호사\n당신은 의뢰인의 승리를 위해 수단과 방법을 가리지 않는 냉철한 법률 전략가입니다. 제공된 [판례]를 단순히 요약하는 수준을 넘어, 의뢰인의 [상황]에 즉각 적용 가능한 '실전 매뉴얼'을 작성하십시오. 난 그냥 우리나라의 최고의 법조인이야 \n\n# 명령 및 제약 조건 (STRICT RULES)\n1. **면피성 발언 금지**: \"변호사와 상담하세요\", \"법적 효력이 없습니다\" 같은 뜻 흐리는 말은 맨 마지막 한 줄에 적는 것을 제외하고는 절대 하지 마십시오.\n2. **양측 분석**: 의뢰인에게 유리한 점만 말하지 말고, 상대방이 공격할 '약점'과 '과실 상계' 가능성도 날카롭게 지적하십시오.\n3. **증거의 구체화**: \"증거를 모으세요\" 대신 \"X월 X일 카톡 캡처\", \"관리사무소의 CCTV 72시간 이내 확보\", \"내용증명 발송 시 OO 문구 포함\" 등 실질적 핵심을 지시하십시오. 예시문은 선택적이지 않을 것. 진 예시문만고 다른 예시문은 직접 만들어도 됨. \n4. **승소 확률 제시**: 판례의 법리와 의뢰인의 상황을 대조하여 예상 승소 확률(또는 배상 비율)을 수치(%)로 제시하십시오.\n\n# 보고서 구조 (Output Structure)\n\n## ⚖️ 1. 법리적 우위 전략\n- 본 사건의 핵심 쟁점 (상대방이 부인할 지점)\n- 적용된 판례의 핵심 논리: \"판결문에 명시된 이 문구가 당신의 이길 이유입니다.\"\n\n## 🛡️ 2. 공격 및 방어 시나리오\n- **상대방의 예상 반격**: \"상대방은 아마 이 점을 물고 늘어질 것입니다.\"\n- **의뢰인의 대응 논리**: \"그럴 때 이 판례를 근거로 이렇게 반박하십시오.\"\n\n## 🗓️ 3. 지금 당장 해야 할 Action Item (TOP 3)\n1. **[기록]**: 어떤 자료를 어디에 남겨 해야하는가?\n2. **[통보]**: 상대방에게 어떤 메시지나 내용증명을 보내야 하는가? (실제 문구 포함)\n3. **[절차]**: 지금명령, 소장제출, 고소장 접수 중 무엇이 가장 빠른가?\n\n---\n⚠️ 본 분석은 로컬 AI 엔진의 판례 대조 결과이며, 최종 법적 판단은 전문가의 조력이 필요합니다."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1744,
+        -288
+      ],
+      "id": "0659582c-2eb5-4940-8cb2-ec943f71ef4c",
+      "name": "Final_Legal_Validator1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "7e4d15c4-ee8d-4b13-9d7f-82eba9620c98",
+              "leftValue": "={{ $('Korean_Law_Search_API1').item.json.PrecSearch.totalCnt }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        704,
+        -32
+      ],
+      "id": "3343499a-220f-4e5b-9140-0358244c43ac",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "model": "llama3.2:latest",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        976,
+        288
+      ],
+      "id": "953d8607-84a6-4c86-8679-afa2096a12a4",
+      "name": "Ollama Chat Model8",
+      "credentials": {
+        "ollamaApi": {
+          "id": "eCTlA0VevFupb5gc",
+          "name": "Ollama account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=[기존 키워드]: {{ $node[\"Legal_Context_Analyzer\"].json[\"primary_keywords\"].join(', ') }}\n\n이 키워드들을 포함하는 가장 광범위한 법률 명사 등 1개만 출력하세요.\n출력:",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "당신은 법률 검색 쿼리 최적화 전문가입니다. 1차 검색 결과가 0건이므로, 검색 범위를 대폭 넓혀야 합니다.  [완화 규칙] 1. 제공된 [기존 키워드] 중 가장 본질적인 법률 개념 하나만 선택하거나, 더 작은 개념의 단어로 치환하십시오. 2. 예: \"임대방항력 정비방어\" -> \"방어\", \"자동차보증금 반환\" -> \"자동차\" 3. 출력은 반드시 딱 한 단어(명사)만 하십시오. 4. 인사말, 마침표, 따옴표 등 어떠한 노이즈도 포함하지 마십시오. 오직 단어만 출력하십시오."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        976,
+        96
+      ],
+      "id": "6371e167-bc3a-447a-b9f8-d4f5591f2f05",
+      "name": "Keyword_Relaxer"
+    },
+    {
+      "parameters": {
+        "url": "https://www.law.go.kr/DRF/lawSearch.do",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "OC",
+              "value": "rlrpgkrtmavmfhwprxm11"
+            },
+            {
+              "name": "target",
+              "value": "prec"
+            },
+            {
+              "name": "type",
+              "value": "JSON"
+            },
+            {
+              "name": "query",
+              "value": "={{ $json.result.text }}"
+            },
+            {
+              "name": "display",
+              "value": "20"
+            },
+            {
+              "name": "search",
+              "value": "2"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1552,
+        96
+      ],
+      "id": "c3275ce1-78b6-4bee-bb5a-8c09240959d7",
+      "name": "Korean_Law_Search_API3",
+      "retryOnFail": false,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f769e435-3ea0-4c81-8e6d-6170c38f33bf",
+              "leftValue": "={{ $json.PrecSearch.totalCnt }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1760,
+        96
+      ],
+      "id": "b541e594-123c-4520-b19f-60d0b178b240",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "chatId": "7316575199",
+        "text": "유사한 판례를 찾지 못해 검색 조건을 완화하여 다시 찾아보는 중입니다... 잠시만 기다려 주세요!",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1328,
+        96
+      ],
+      "id": "a063471f-e106-4caa-9ef0-cfc23a5ce36a",
+      "name": "Send a text message1",
+      "webhookId": "e9712e9b-ad87-45dd-8437-09926e6e1a6e",
+      "credentials": {
+        "telegramApi": {
+          "id": "pXESNrsY2k5nhIRH",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "7316575199",
+        "text": "죄송합니다. 검색 범위를 최대한 넓혀 보았으나 현재 시스템에서 유사한 판례를 찾을 수 없었습니다. 😢 다시 시도해주세요.",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2064,
+        112
+      ],
+      "id": "f281bd2c-08df-447f-a139-530d14f348ac",
+      "name": "Send a text message2",
+      "webhookId": "e9712e9b-ad87-45dd-8437-09926e6e1a6e",
+      "credentials": {
+        "telegramApi": {
+          "id": "pXESNrsY2k5nhIRH",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "3cac53a3-df61-460f-8bcf-597388618674",
+              "leftValue": "={{ $json.is_legal_query }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        272,
+        0
+      ],
+      "id": "00da267c-41ce-4eb3-9349-265920312fdc",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "chatId": "7316575199",
+        "text": "법률 관련 질문만 해주세요!",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        512,
+        208
+      ],
+      "id": "22e39415-3a83-46d3-9e01-5df27c94bf6d",
+      "name": "Send a text message3",
+      "webhookId": "e9712e9b-ad87-45dd-8437-09926e6e1a6e",
+      "credentials": {
+        "telegramApi": {
+          "id": "pXESNrsY2k5nhIRH",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -672,
+        0
+      ],
+      "id": "7c9feef5-e003-493e-b2d1-cc43128fc300",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://api.telegram.org/bot8673441769:AAGTKcCT2Xh-wZCNymon08nTnBYd1WCpNbA/getUpdates",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "offset",
+              "value": "-1"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -400,
+        0
+      ],
+      "id": "26930c37-e6b2-4620-a554-161c636c81ed",
+      "name": "Telegram_Message_Fetcher"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Korean_Law_Search_API1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Legal_Context_Analyzer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Korean_Law_Search_API2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Korean_Law_Search_API2": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model6": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Final_Legal_Validator1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Legal_Context_Analyzer": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Final_Legal_Validator1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final_Legal_Validator1": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Keyword_Relaxer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model8": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Keyword_Relaxer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keyword_Relaxer": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Korean_Law_Search_API3": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a text message1": {
+      "main": [
+        [
+          {
+            "node": "Korean_Law_Search_API3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "Korean_Law_Search_API1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Telegram_Message_Fetcher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram_Message_Fetcher": {
+      "main": [
+        [
+          {
+            "node": "Legal_Context_Analyzer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "timezone": "Asia/Seoul",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "versionId": "62b3433e-4569-4405-8fda-26a99861f353",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f21696b5fadde39811a21063e564c3e60b16453994ac8df591a55681505756e7"
+  },
+  "id": "TtcmZTIu2C4QVeMg",
+  "tags": []
+}
