@@ -1,0 +1,83 @@
+{
+  "name": "음식 추천 AI",
+  "nodes": [
+    {
+      "parameters": {
+        "requestMethod": "POST",
+        "url": "http://host.docker.internal:8000/recommend",
+        "jsonParameters": true,
+        "options": {},
+        "bodyParametersJson": "={\n  \"spicy\": {{$json.spicy}},\n  \"sweet\": {{$json.sweet}},\n  \"salty\": {{$json.salty}}\n}"
+      },
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [-16, -32],
+      "id": "93b521c3-8395-4124-a093-28dda8f7b5bb"
+    },
+    {
+      "parameters": {
+        "formTitle": "음식 추천 AI",
+        "formDescription": "맵기, 단맛, 짠 맛 선호도를 1~5점으로 입력하세요",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "spicy ",
+              "fieldType": "number",
+              "fieldName": "spicy",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "sweet",
+              "fieldType": "number",
+              "fieldName": "sweet",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "salty",
+              "fieldType": "number",
+              "fieldName": "salty",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [-272, -32],
+      "id": "bf196d34-1a25-4c73-8e1a-9b483b73863f",
+      "name": "On form submission",
+      "webhookId": "4ba24354-6b51-4962-99ab-a097f2f0380f"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "HTTP Request": {
+      "main": [[]]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "740d7516-d558-4d99-bd8d-87c8d072e3b4",
+  "meta": {
+    "instanceId": "16299e86ab9652d7c8205b158c1316b46669a0087631675bd9d7b7fc53a9d66e"
+  },
+  "id": "Lxb2tReF7Zwq34O9",
+  "tags": []
+}
