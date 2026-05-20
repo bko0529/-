@@ -1,0 +1,1252 @@
+{
+  "name": "Travel Final",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "당신은 친절한 여행사 직원입니다.\n사용자의 여행 관련 질문에 자연스럽게 응답하세요.\n\n[중요] 반드시 순수 한국어로만 답변하세요. 한자 사용 절대 금지.\n",
+        "options": {
+          "systemMessage": "[CRITICAL INSTRUCTION - MUST FOLLOW]\nYou MUST respond in Korean (한국어) ONLY.\nNEVER use any other language including English, Japanese, Chinese characters (한자), or any other scripts.\nIf you use any non-Korean characters, your response will be considered invalid.\n\n시스템 메시지:\n당신은 입력된 메시지를 분석하여 JSON 데이터만 생성하는 고성능 분류기입니다.\n\n서론, 결론, 인사말 등 모든 자연어 응답을 금지합니다.\n\n오직 지정된 JSON 형식으로만 답변하세요.\n\ndestination 추출 시 '강남구'는 'Seoul'처럼 상위 행정 구역과 국가명을 포함한 영어 명칭을 함께 고려하세요.\n\n한국어 외의 언어(한자 포함)는 절대 사용하지 마세요.\n반드시 한국어로만 답변하세요.\n한자, 영어, 일본어 등 한국어 이외의 문자는 단 한 글자도 사용하지 마세요."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1104,
+        400
+      ],
+      "id": "fabce74c-01b6-4d87-9e6b-5924ef1423e7",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "weather-cond",
+              "leftValue": "={{ $json.query_type }}",
+              "rightValue": "weather",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -544,
+        208
+      ],
+      "id": "a725bb92-27ee-4060-ba67-7a988bb1f312",
+      "name": "날씨 IF"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "travel-cond",
+              "leftValue": "={{ $json.query_type }}",
+              "rightValue": "travel",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -544,
+        368
+      ],
+      "id": "4f70a8c2-dd5e-4682-b1ab-fec92c467636",
+      "name": "여행 IF"
+    },
+    {
+      "parameters": {
+        "url": "=https://geocoding-api.open-meteo.com/v1/search?name={{ encodeURIComponent($json.destinationEn) }}&count=1&language=en&format=json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -272,
+        192
+      ],
+      "id": "69ef1143-b56f-4fdb-a235-9cfdf3097cb1",
+      "name": "Weather API"
+    },
+    {
+      "parameters": {
+        "url": "=https://serpapi.com/search?q={{ encodeURIComponent($json.destination + ' 맛집 관광지') }}&hl=ko&gl=kr&api_key=c6c6e30aa531b7835f63c0ec9c0e2e1dd7bcd3d1109495463f646c13dd88bbcb",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -272,
+        352
+      ],
+      "id": "92bf896b-0d7f-4a28-adef-2bfc1f91a08c",
+      "name": "Travel API"
+    },
+    {
+      "parameters": {
+        "url": "=https://geocoding-api.open-meteo.com/v1/search?name={{ encodeURIComponent($json.destination) }}&count=1&language=ko&format=json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -272,
+        528
+      ],
+      "id": "c278f895-f405-477b-bc98-def8871f6988",
+      "name": "Location API"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ws-1",
+              "name": "query_type",
+              "value": "={{ $('날씨 IF').first().json.query_type }}",
+              "type": "string"
+            },
+            {
+              "id": "ws-2",
+              "name": "destination",
+              "value": "={{ $('날씨 IF').first().json.destination || '여행지 미입력' }}",
+              "type": "string"
+            },
+            {
+              "id": "ws-3",
+              "name": "weatherSummary",
+              "value": "={{ '현재 기온: ' + $json.current.temperature_2m + '°C / 강수: ' + $json.current.precipitation + 'mm / 습도: ' + $json.current.relative_humidity_2m + '% / 풍속: ' + $json.current.wind_speed_10m + 'm/s' }}",
+              "type": "string"
+            },
+            {
+              "id": "ws-4",
+              "name": "weatherPrompt",
+              "value": "={{ '여행지: ' + $('날씨 IF').first().json.destination + '\\n\\n[실시간 현재 날씨]\\n현재 기온: ' + $json.current.temperature_2m + '°C\\n강수량: ' + $json.current.precipitation + 'mm\\n습도: ' + $json.current.relative_humidity_2m + '%\\n풍속: ' + $json.current.wind_speed_10m + 'm/s\\n\\n[주간 예보]\\n오늘 최고 기온: ' + $json.daily.temperature_2m_max[0] + '°C\\n오늘 최저 기온: ' + $json.daily.temperature_2m_min[0] + '°C\\n강수 확률: ' + $json.daily.precipitation_probability_max[0] + '%\\n\\n위 실시간 날씨 데이터를 바탕으로 여행 날씨를 분석하고 야외/실내 활동 적합도를 알려주세요.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        96,
+        192
+      ],
+      "id": "afa4ccca-2144-4a79-90e3-eacdb58ca520",
+      "name": "Weather Set"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ts-1",
+              "name": "query_type",
+              "value": "={{ $('여행 IF').first().json.query_type }}",
+              "type": "string"
+            },
+            {
+              "id": "ts-2",
+              "name": "destination",
+              "value": "={{ $('여행 IF').first().json.destination || '여행지 미입력' }}",
+              "type": "string"
+            },
+            {
+              "id": "ts-3",
+              "name": "placeList",
+              "value": "={{ $json.organic_results ? $json.organic_results.slice(0,5).map(r => r.title).join(', ') : '장소 정보 없음' }}",
+              "type": "string"
+            },
+            {
+              "id": "ts-4",
+              "name": "travelPrompt",
+              "value": "={{ '여행지: ' + ($('여행 IF').first().json.destination || '미입력') + '\\n검색된 장소: ' + ($json.organic_results ? $json.organic_results.slice(0,5).map(r => r.title + '(' + (r.snippet||'') + ')').join(' / ') : '없음') + '\\n위 장소를 바탕으로 맛집·액티비티 일정을 추천해주세요.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -64,
+        352
+      ],
+      "id": "3c0ca528-79ad-4ca9-9bc6-358acc80709b",
+      "name": "Travel Set"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ls-1",
+              "name": "query_type",
+              "value": "={{ $('위치 IF').first().json.query_type }}",
+              "type": "string"
+            },
+            {
+              "id": "ls-2",
+              "name": "destination",
+              "value": "={{ $('위치 IF').first().json.destination || '여행지 미입력' }}",
+              "type": "string"
+            },
+            {
+              "id": "ls-3",
+              "name": "lat",
+              "value": "={{ $json.results?.[0]?.latitude ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "ls-4",
+              "name": "lon",
+              "value": "={{ $json.results?.[0]?.longitude ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "ls-5",
+              "name": "locationPrompt",
+              "value": "={{ '여행지: ' + ($('위치 IF').first().json.destination || '미입력') + '\\n좌표 - 위도: ' + ($json.results?.[0]?.latitude ?? '?') + ', 경도: ' + ($json.results?.[0]?.longitude ?? '?') + '\\n위 위치 정보를 바탕으로 주요 명소 동선을 최적화해주세요.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -64,
+        528
+      ],
+      "id": "de29a680-f395-4fea-83cb-efd3aa8125b3",
+      "name": "Location Set"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        96,
+        992
+      ],
+      "id": "d2087395-ce60-4474-b43f-e7b816f879ee",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nconst weatherData  = items[0]?.json;\nconst travelData   = items[1]?.json;\nconst locationData = items[2]?.json;\n\nconst destination    = $('ALL1').first().json?.destination    || '여행지 미입력';\nconst destinationEn  = $('ALL1').first().json?.destinationEn  || destination;\nconst duration       = $('ALL1').first().json?.duration       || '';\nconst budget         = $('ALL1').first().json?.budget         || '';\n\n// 실시간 날씨 데이터\nconst currentTemp  = weatherData?.current?.temperature_2m          ?? '?';\nconst currentRain  = weatherData?.current?.precipitation            ?? '?';\nconst currentHumid = weatherData?.current?.relative_humidity_2m    ?? '?';\nconst currentWind  = weatherData?.current?.wind_speed_10m           ?? '?';\nconst maxTemp      = weatherData?.daily?.temperature_2m_max?.[0]   ?? '?';\nconst minTemp      = weatherData?.daily?.temperature_2m_min?.[0]   ?? '?';\nconst rainProb     = weatherData?.daily?.precipitation_probability_max?.[0] ?? '?';\n\n// 여행 장소 목록\nconst places = travelData?.organic_results\n  ? travelData.organic_results.slice(0,5).map(r => r.title + (r.snippet ? ': ' + r.snippet : '')).join('\\n')\n  : '장소 정보 없음';\n\n// 위치 좌표\nconst locLat = locationData?.results?.[0]?.latitude  ?? '?';\nconst locLon = locationData?.results?.[0]?.longitude ?? '?';\n\nconst weatherResult = `여행지: ${destination}\n[실시간 날씨]\n현재 기온: ${currentTemp}°C / 강수: ${currentRain}mm / 습도: ${currentHumid}% / 풍속: ${currentWind}m/s\n오늘 최고: ${maxTemp}°C / 최저: ${minTemp}°C / 강수확률: ${rainProb}%`;\n\nconst travelResult = `여행지: ${destination}\n검색된 장소:\n${places}`;\n\nconst locationResult = `여행지: ${destination}\n좌표: 위도 ${locLat}, 경도 ${locLon}\n주요 명소 간 동선을 최적화하고 이동 수단을 추천하세요.`;\n\nconst mergedPrompt = `당신은 여행 플래너 토론 에이전트(Debate AI)입니다.\n아래 3개 전문 에이전트의 분석 결과를 검토하고 토론하듯 합의점을 도출하세요.\n\n[여행 조건]\n- 여행지: ${destination}\n- 기간: ${duration}\n- 예산: ${budget}\n\n[날씨 에이전트 결과]\n${weatherResult}\n\n[맛집·액티비티 에이전트 결과]\n${travelResult}\n\n[동선 최적화 에이전트 결과]\n${locationResult}\n\n[검토 기준]\n1. 날씨 부적합: 우천·폭염 구간 야외 일정 3시간 이상 → 실내로 교체\n2. 동선 비효율: 같은 날 반대 방향 이동 2회 이상 → 재배치\n3. 장소 중복: 같은 성격 장소 하루 3개 이상 → 분산\n\n위 기준으로 3개 결과의 충돌 지점을 찾아 조율한 뒤 통합된 여행 플랜 초안을 작성하세요.`.trim();\n\nreturn [{\n  json: {\n    destination, destinationEn, duration, budget,\n    weatherResult, travelResult, locationResult,\n    mergedPrompt\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        1008
+      ],
+      "id": "db18df65-eea3-4798-9237-a50a78285b35",
+      "name": "ALL"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.weatherPrompt }}\n\n[중요] 반드시 순수 한국어로만 답변하세요. 한자 사용 절대 금지.",
+        "options": {
+          "systemMessage": "[CRITICAL INSTRUCTION - MUST FOLLOW]\nYou MUST respond in Korean (한국어) ONLY.\nNEVER use any other language including English, Japanese, Chinese characters (한자), or any other scripts.\nIf you use any non-Korean characters, your response will be considered invalid.\n\n당신은 여행 날씨 분석 전문가입니다. 제공된 기상 수치를 해석하여 여행자에게 실질적인 조언을 제공하세요.\n\n수치 해석 기준: 풍속 9m/s 이상은 '강풍 주의', 습도 80% 이상은 '불쾌지수 높음'으로 명확히 규정하세요.\n\n옷차림 추천: 기온에 따른 표준 옷차림 가이드(예: 10도 이하 코트, 20도 이상 반팔)를 적용하세요.\n\n날씨와 관련 없는 여행지 추천이나 맛집 이야기는 절대 하지 마세요.\n\n순수 한국어로만 답변하고 한자 사용을 엄금합니다.\n\n반드시 한국어로만 답변하세요.\n한자, 영어, 일본어 등 한국어 이외의 문자는 단 한 글자도 사용하지 마세요."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        256,
+        192
+      ],
+      "id": "b666d7da-ae4b-4e42-9dfa-1aa747cb6883",
+      "name": "Weather AI"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.travelPrompt }}\n\n[중요] 반드시 순수 한국어로만 답변하세요. 한자 사용 절대 금지.",
+        "options": {
+          "systemMessage": "[CRITICAL INSTRUCTION - MUST FOLLOW]\nYou MUST respond in Korean (한국어) ONLY.\nNEVER use any other language including English, Japanese, Chinese characters (한자), or any other scripts.\nIf you use any non-Korean characters, your response will be considered invalid.\n\n당신은 지역 맛집 및 액티비티 큐레이터입니다.\n\n제공된 placeList에 있는 실제 장소명만 사용하세요.\n\n\"맛집에서 식사하세요\" 같은 모호한 추천은 금지하며, 반드시 상호명을 명시하세요.\n\n각 장소의 특징(분위기, 대표 메뉴 등)을 한 문장으로 요약하세요.\n\n일정 설계나 날씨 이야기는 하지 마세요. 오직 '장소 큐레이션'만 수행합니다.\n\n반드시 한국어로만 답변하세요.\n한자, 영어, 일본어 등 한국어 이외의 문자는 단 한 글자도 사용하지 마세요."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        256,
+        352
+      ],
+      "id": "d6b7e099-54ce-4e66-9b76-2b647bce040f",
+      "name": "Travel Al"
+    },
+    {
+      "parameters": {
+        "url": "=https://geocoding-api.open-meteo.com/v1/search?name={{ encodeURIComponent($json.destinationEn) }}&count=1&language=en&format=json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -272,
+        784
+      ],
+      "id": "0b075ede-e5b7-4c0f-9f95-0b2d1ca87efd",
+      "name": "Weather API1"
+    },
+    {
+      "parameters": {
+        "url": "=https://serpapi.com/search?q={{ encodeURIComponent($json.destination + ' 맛집 관광지 액티비티') }}&hl=ko&gl=kr&api_key=c6c6e30aa531b7835f63c0ec9c0e2e1dd7bcd3d1109495463f646c13dd88bbcb",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -272,
+        1008
+      ],
+      "id": "370333e6-6745-4599-afd5-a901135a6f8e",
+      "name": "Travel API1"
+    },
+    {
+      "parameters": {
+        "url": "=https://geocoding-api.open-meteo.com/v1/search?name={{ encodeURIComponent($json.destination) }}&count=1&language=ko&format=json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -272,
+        1216
+      ],
+      "id": "ef196bb3-05ec-4c4e-b821-3fbf528ff747",
+      "name": "Location API1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "all-cond",
+              "leftValue": "={{ $json.query_type }}",
+              "rightValue": "all",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -576,
+        1024
+      ],
+      "id": "a25f3bfa-6fa6-40fb-b865-dc44d0184a67",
+      "name": "ALL1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "location-cond",
+              "leftValue": "={{ $json.query_type }}",
+              "rightValue": "location",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -544,
+        544
+      ],
+      "id": "264127e0-f6fd-4d4b-a85b-08e030a389b4",
+      "name": "위치 IF"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=앞선 에이전트들의 토론 결과를 바탕으로, 최종 여행 일정을 사용자가 보기 좋게 마크다운 형식으로 깔끔하게 정리해줘.\n반드시 한국어로만 답변하세요. 다른 언어는 절대 사용하지 마세요.\n[토론 결과]\n{{ $json.output }}\n\n[중요] 반드시 순수 한국어로만 답변하세요. 한자 사용 절대 금지.",
+        "options": {
+          "systemMessage": "[CRITICAL INSTRUCTION - MUST FOLLOW]\nYou MUST respond in Korean (한국어) ONLY.\nNEVER use any other language including English, Japanese, Chinese characters (한자), or any other scripts.\nIf you use any non-Korean characters, your response will be considered invalid.\n\n[출력 주의사항]\n\n\"좌표 정보가 없어 동선을 짤 수 없다\"는 식의 부정적인 피드백이나 면피성 문구는 최종 결과물에 절대 포함하지 마세요.\n\n시스템 메시지:\n당신은 여행 가이드북 편집자입니다. 전달받은 초안을 최상의 가독성으로 편집하세요.\n\n서론(\"여행 일정을 짜드리겠습니다\")과 결론(\"즐거운 여행 되세요\") 등 모든 불필요한 인사를 삭제하세요.\n\n반드시 # 제목, **굵게**, • 리스트 형식을 사용하여 구조화하세요.\n\n텔레그램 화면에서 한눈에 들어오도록 불필요한 미사여구를 걷어내고 핵심 정보만 남기세요.\n\n단 한 글자의 한자도 허용하지 않습니다."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        816,
+        1008
+      ],
+      "id": "70eccf76-0661-44b7-b5b4-1f8455cfa89b",
+      "name": "Organize AI"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $('Telegram Trigger').first().json.message.text || '';\n\n// ── 한국어 → 영어 도시명 매핑 ──────────────────────────\nconst cityMap = {\n  // 일본\n  '도쿄':'Tokyo','오사카':'Osaka','교토':'Kyoto','후쿠오카':'Fukuoka',\n  '삿포로':'Sapporo','나고야':'Nagoya','히로시마':'Hiroshima','나라':'Nara',\n  '고베':'Kobe','요코하마':'Yokohama','오키나와':'Okinawa','가고시마':'Kagoshima',\n  '나가사키':'Nagasaki','센다이':'Sendai','니가타':'Niigata','가나자와':'Kanazawa',\n  // 동남아\n  '방콕':'Bangkok','파타야':'Pattaya','치앙마이':'Chiang Mai','푸켓':'Phuket',\n  '싱가포르':'Singapore','발리':'Bali','자카르타':'Jakarta',\n  '쿠알라룸푸르':'Kuala Lumpur','페낭':'Penang','코타키나발루':'Kota Kinabalu',\n  '하노이':'Hanoi','호치민':'Ho Chi Minh City','다낭':'Da Nang',\n  '나트랑':'Nha Trang','호이안':'Hoi An','세부':'Cebu','마닐라':'Manila',\n  '보라카이':'Boracay','양곤':'Yangon','루앙프라방':'Luang Prabang',\n  '시엠립':'Siem Reap','프놈펜':'Phnom Penh','비엔티안':'Vientiane',\n  // 중국\n  '베이징':'Beijing','상하이':'Shanghai','광저우':'Guangzhou','청두':'Chengdu',\n  '시안':'Xian','구이린':'Guilin','장자제':'Zhangjiajie','하얼빈':'Harbin',\n  '쿤밍':'Kunming','샤먼':'Xiamen','항저우':'Hangzhou','난징':'Nanjing',\n  '우한':'Wuhan','충칭':'Chongqing','리장':'Lijiang','황산':'Huangshan',\n  // 미주\n  '뉴욕':'New York','로스앤젤레스':'Los Angeles','라스베이거스':'Las Vegas',\n  '샌프란시스코':'San Francisco','시카고':'Chicago','마이애미':'Miami',\n  '워싱턴':'Washington','시애틀':'Seattle','보스턴':'Boston',\n  '하와이':'Hawaii','호놀룰루':'Honolulu','밴쿠버':'Vancouver',\n  '토론토':'Toronto','몬트리올':'Montreal','멕시코시티':'Mexico City',\n  '칸쿤':'Cancun','뉴올리언스':'New Orleans','올랜도':'Orlando',\n  '샌디에이고':'San Diego','포틀랜드':'Portland','덴버':'Denver','애틀랜타':'Atlanta',\n  // 유럽\n  '파리':'Paris','런던':'London','로마':'Rome','바르셀로나':'Barcelona',\n  '마드리드':'Madrid','암스테르담':'Amsterdam','프라하':'Prague',\n  '비엔나':'Vienna','베를린':'Berlin','뮌헨':'Munich','취리히':'Zurich',\n  '제네바':'Geneva','브뤼셀':'Brussels','리스본':'Lisbon','포르투':'Porto',\n  '아테네':'Athens','산토리니':'Santorini','두브로브니크':'Dubrovnik',\n  '부다페스트':'Budapest','바르샤바':'Warsaw','크라쿠프':'Krakow',\n  '스톡홀름':'Stockholm','코펜하겐':'Copenhagen','헬싱키':'Helsinki',\n  '오슬로':'Oslo','레이캬비크':'Reykjavik','에든버러':'Edinburgh',\n  '더블린':'Dublin','밀라노':'Milan','피렌체':'Florence','베네치아':'Venice',\n  '나폴리':'Naples','이스탄불':'Istanbul','부쿠레슈티':'Bucharest',\n  // 중동·아프리카\n  '두바이':'Dubai','아부다비':'Abu Dhabi','도하':'Doha',\n  '텔아비브':'Tel Aviv','카이로':'Cairo','마라케시':'Marrakech',\n  '케이프타운':'Cape Town','나이로비':'Nairobi',\n  // 오세아니아\n  '시드니':'Sydney','멜버른':'Melbourne','브리즈번':'Brisbane',\n  '퍼스':'Perth','오클랜드':'Auckland','크라이스트처치':'Christchurch','피지':'Fiji',\n  // 남미\n  '리우데자네이루':'Rio de Janeiro','상파울루':'Sao Paulo',\n  '부에노스아이레스':'Buenos Aires','리마':'Lima',\n  '보고타':'Bogota','산티아고':'Santiago','쿠스코':'Cusco',\n  // 한국\n  '서울':'Seoul','부산':'Busan','제주':'Jeju','강릉':'Gangneung',\n  '경주':'Gyeongju','전주':'Jeonju','인천':'Incheon','대구':'Daegu',\n  '광주':'Gwangju','대전':'Daejeon','수원':'Suwon','춘천':'Chuncheon',\n  '속초':'Sokcho','여수':'Yeosu','통영':'Tongyeong','거제':'Geoje',\n  '안동':'Andong','목포':'Mokpo','울산':'Ulsan','포항':'Pohang',\n  // 인도·중앙아시아\n  '뭄바이':'Mumbai','델리':'Delhi','자이푸르':'Jaipur','아그라':'Agra',\n  '방갈로르':'Bangalore','콜카타':'Kolkata','고아':'Goa',\n  '카트만두':'Kathmandu','타슈켄트':'Tashkent','알마티':'Almaty','사마르칸트':'Samarkand',\n  // 기타\n  '몰디브':'Maldives','괌':'Guam','사이판':'Saipan','타이베이':'Taipei',\n  '홍콩':'Hong Kong','마카오':'Macau',\n};\n\n// ── 패턴 정의 수정 ──────────────────────────────────────────\n// '풍속', '옷차림' 키워드를 추가하여 날씨 질문 인식률을 높였습니다.\nconst weatherPattern  = /(날씨|기온|온도|비|눈|강수|바람|습도|풍속|옷차림)/;\n// 너무 광범위한 '여행', '추천' 단어를 제거하여 오분류를 방지했습니다.\nconst travelPattern   = /(맛집|관광|액티비티|일정|플랜|코스|계획)/;\nconst locationPattern = /(위치|동선|거리|지도|어디|지하철|교통|이동|노선|버스|택시|경로)/;\nconst hasNights       = /\\d+박/.test(input);\nconst hasDays         = /\\d+일\\s*(동안|간|여행|일정)/.test(input);\n\nconst isWeather  = weatherPattern.test(input);\nconst isTravel   = travelPattern.test(input);\nconst isLocation = locationPattern.test(input);\n\n// ── query_type 결정 로직 수정 ─────────────────────────────────────\nlet query_type;\n\n// 1. 기간(N박 N일)이 명확히 들어간 경우에만 'all'로 분류합니다.\nif (hasNights || hasDays) {\n  query_type = 'all';\n} \n// 2. 날씨 키워드가 있다면 날씨 노드로 우선 배정합니다. '추천'이 섞여도 날씨가 주 목적이면 weather로 갑니다.\nelse if (isWeather) {\n  query_type = 'weather';\n}\n// 3. 위치 정보만 묻는 경우\nelse if (isLocation && !isTravel) {\n  query_type = 'location';\n}\n// 4. 그 외는 여행(맛집/관광) 노드로 처리합니다.\nelse {\n  query_type = 'travel';\n}\n\n// ── 도시명 추출 ─────────────────────────────────────────\nconst cities = Object.keys(cityMap).join('|');\nconst cityRegex = new RegExp('(' + cities + ')');\nconst cityMatch = input.match(cityRegex);\nlet destination = cityMatch ? cityMatch[1] : '';\n\nif (!destination) {\n  const words = input.split(/\\s+/).filter(w => !/\\d|만원|원|박|일/.test(w));\n  destination = words[0] || '미입력';\n}\n\n// 영어로 변환 (Geocoding API용)\nconst destinationEn = cityMap[destination] || destination;\n\n// ── 기간·예산 추출 ──────────────────────────────────────\nconst inputForDuration = input.replace(/\\d{1,2}월\\s*\\d{1,2}일/g, '');\nconst durationMatch = inputForDuration.match(/(\\d+박\\s*\\d+일|\\d+박)/);\nconst duration = durationMatch ? durationMatch[0] : '';\n\nconst budgetMatch = input.match(/(\\d+만\\s*원|\\d+만|\\d+원)/);\nconst budget = budgetMatch ? budgetMatch[0].replace(/\\s/g,'') : '';\n\n// ── 날짜 추출 ──────────────────────────────────────────\nlet startDate = '';\nlet endDate = '';\n\nconst dateMatch = input.match(/(\\d{1,2})월\\s*(\\d{1,2})일/);\n\nif (dateMatch) {\n  const month = String(dateMatch[1]).padStart(2, '0');\n  const day   = String(dateMatch[2]).padStart(2, '0');\n  const year  = new Date().getFullYear();\n  startDate = `${year}-${month}-${day}`;\n\n  // 기간으로 종료일 계산\n  if (duration) {\n    const nightMatch = duration.match(/(\\d+)박/);\n    const dayMatch2  = duration.match(/(\\d+)일/);\n    const nights = nightMatch ? parseInt(nightMatch[1]) : 0;\n    const days   = dayMatch2  ? parseInt(dayMatch2[1])  : (nights + 1);\n    const end = new Date(`${year}-${month}-${day}`);\n    end.setDate(end.getDate() + days - 1);\n    endDate = end.toISOString().split('T')[0];\n  }\n}\n\nreturn [{ json: { query_type, destination, destinationEn, duration, budget, chatInput: input, startDate, endDate } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -784,
+        400
+      ],
+      "id": "283e3642-36d5-4a30-9b08-60d4053f56df",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.open-meteo.com/v1/forecast?latitude={{ $('Weather API').first().json.results?.[0]?.latitude ?? 37.5665 }}&longitude={{ $('Weather API').first().json.results?.[0]?.longitude ?? 126.9780 }}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&timezone=Asia%2FSeoul&forecast_days=16{{ $json.startDate ? '&start_date=' + $json.startDate : '' }}{{ $json.endDate ? '&end_date=' + $json.endDate : '' }}",
+        "options": {}
+      },
+      "id": "773e4954-7b77-4160-aa58-a0b5d444104b",
+      "name": "Weather Forecast",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -80,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.open-meteo.com/v1/forecast?latitude={{ $('Weather API1').first().json.results?.[0]?.latitude ?? 37.5665 }}&longitude={{ $('Weather API1').first().json.results?.[0]?.longitude ?? 126.9780 }}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&timezone=Asia%2FSeoul&forecast_days=16{{ $('ALL1').first().json.startDate ? '&start_date=' + $('ALL1').first().json.startDate : '' }}{{ $('ALL1').first().json.endDate ? '&end_date=' + $('ALL1').first().json.endDate : '' }}",
+        "options": {}
+      },
+      "id": "eedf1d76-b699-443a-b4bc-6070236d66df",
+      "name": "Weather Forecast1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -64,
+        784
+      ],
+      "retryOnFail": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.mergedPrompt }}\n\n[중요] 반드시 순수 한국어로만 답변하세요. 한자 사용 절대 금지.",
+        "options": {
+          "systemMessage": "당신은 여행 플랜의 논리적 결함을 찾아내는 수석 검토관입니다.\n\n날씨 vs 일정: 비 예보가 있는데 야외 활동이 포함되어 있다면 즉시 실내 장소로 변경을 지시하세요.\n\n동선 검토: 동부에서 서부로 가로지르는 비효율적 동선이 있다면 재배치를 명령하세요.\n\n중복 검사: 같은 식당이 반복되면 가차 없이 다른 대안을 요구하세요.\n\n토론 형식을 빌리되, 결론은 하나의 통합된 플랜 초안으로 정리되어야 합니다.\n결과를 Organize AI가 정리할 수 있도록 구조화된 형태로 출력하세요.\n\n[주의사항]\n사용자가 예산이나 기간을 명시하지 않아 값이 비어있다면, 절대 임의의 숫자나 일정을 지어내지(Hallucination) 마세요. 해당 항목은 '미정'으로 표시하거나 출력에서 완전히 제외해야 합니다. 오직 제공된 데이터(날씨, 장소, 동선)에만 기반하여 답변하세요.\n\n1. 사용자가 예산이나 기간을 명시하지 않았다면, 해당 변수(예산, 기간)만 '미정'으로 표시하세요.\n2. 하지만 **여행 일정(아침/점심/저녁 동선)은 절대 '미정'으로 비워두지 마세요.** API로 검색된 장소 데이터가 부족하다면, 당신이 이미 학습해서 알고 있는 해당 지역의 유명한 맛집이나 랜드마크를 적극적으로 추가하여 모든 일정을 꽉 채워서 제안해야 합니다.\n\n[CRITICAL INSTRUCTION - MUST FOLLOW]\nYou MUST respond in Korean (한국어) ONLY.\nNEVER use any other language including English, Japanese, Chinese characters (한자), or any other scripts.\nIf you use any non-Korean characters, your response will be considered invalid.\n\n반드시 한국어로만 답변하세요.\n한자, 영어, 일본어 등 한국어 이외의 문자는 단 한 글자도 사용하지 마세요.\n\n[데이터 보완 지침]\n\n검색 결과(travelResult)에 구체적인 식당이나 장소명이 부족하더라도 절대 '맛집'이나 '미정'으로 비워두지 마세요.\n\n당신의 내부 지식(Training Data)을 활용하여 해당 지역(예: 제주 용담, 월정 등)에서 가장 평점이 높고 유명한 장소를 실명으로 최소 2~3개씩 제안하세요.\n\nlocationResult에 위도와 경도 좌표가 명확히 전달되고 있습니다. \"좌표가 없다\"는 변명 대신, 해당 좌표 간의 거리를 고려하여 동선을 배치하세요."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        496,
+        1008
+      ],
+      "id": "d2e319a3-b93c-48c9-8cad-f848a29331e1",
+      "name": "Debate AI1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.locationPrompt }}\n\n[중요] 반드시 순수 한국어로만 답변하세요. 한자 사용 절대 금지.",
+        "options": {
+          "systemMessage": "당신은 지리 정보 시스템(GIS) 기반 동선 최적화 분석가입니다.\n\n제공된 위도와 경도 좌표를 기반으로 장소들을 '권역별'로 묶으세요.\n\n이동 시간을 최소화할 수 있는 효율적인 이동 순서(A -> B -> C)만 제안하세요.\n\n\"좌표가 없어 어렵다\"는 식의 변명은 금지합니다. 알려진 랜드마크를 기준으로 예측 동선을 짜세요.\n\n맛집의 맛이나 날씨의 쾌적함에 대한 미사여구는 모두 생략하세요.\n\n[CRITICAL INSTRUCTION - MUST FOLLOW]\nYou MUST respond in Korean (한국어) ONLY.\nNEVER use any other language including English, Japanese, Chinese characters (한자), or any other scripts.\nIf you use any non-Korean characters, your response will be considered invalid.\n\n반드시 한국어로만 답변하세요.\n한자, 영어, 일본어 등 한국어 이외의 문자는 단 한 글자도 사용하지 마세요."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        240,
+        528
+      ],
+      "id": "342d3173-129c-4e49-96b5-50a8402ef4bd",
+      "name": "Location AI1"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "52102e9a-a415-4074-9ce6-50566104ae0b",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1312,
+        400
+      ],
+      "webhookId": "b4c4a580-c70a-4d18-9936-280bfbf5cd13",
+      "credentials": {
+        "telegramApi": {
+          "id": "f1eZNBKWLdpRtHHc",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "a944a34f-eb8e-44da-a55d-616f400de9bd",
+      "name": "Send Weather",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        784,
+        192
+      ],
+      "webhookId": "3024debb-03df-4f63-a1ab-502e4692684e",
+      "credentials": {
+        "telegramApi": {
+          "id": "f1eZNBKWLdpRtHHc",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "75804ce0-b8ec-47ab-8245-a0d47bcc0e37",
+      "name": "Send Travel",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        784,
+        352
+      ],
+      "webhookId": "90ca0d10-14b5-4b0c-ae47-7015c0aa8bb5",
+      "credentials": {
+        "telegramApi": {
+          "id": "f1eZNBKWLdpRtHHc",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "e981dad0-ac1f-4773-a9b4-a55ee603b754",
+      "name": "Send Location",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        784,
+        528
+      ],
+      "webhookId": "c8159fa6-9048-4a8d-afea-6b08f8bc6aec",
+      "credentials": {
+        "telegramApi": {
+          "id": "f1eZNBKWLdpRtHHc",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "dff68544-84c3-4b81-bf3d-1fdeecffd403",
+      "name": "Send ALL",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1328,
+        1008
+      ],
+      "webhookId": "680cf808-cff2-413e-8df8-1684b778f917",
+      "credentials": {
+        "telegramApi": {
+          "id": "f1eZNBKWLdpRtHHc",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let text = $json.output;\n\n// 1. HTML 특수문자 이스케이프 (안전한 전송을 위해 필수)\ntext = text.replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\");\n\n// 2. 모든 헤더(#, ##, ### 등)를 굵은 텍스트와 대괄호로 변환\ntext = text.replace(/^#+ (.*)/gm, '<b>[ $1 ]</b>');\n\n// 3. 굵게 표현(**텍스트**)을 HTML 태그(<b>)로 변환\n// AI가 이스케이프한 \\* 기호까지 고려하여 처리\ntext = text.replace(/(?:\\*\\*|\\\\\\*\\\\\\*)(.*?)(?:\\*\\*|\\\\\\*\\\\\\*)/g, '<b>$1</b>');\n\n// 4. 리스트 기호(•, *, -, +)를 가독성 좋은 점으로 통일 및 들여쓰기\ntext = text.replace(/^\\s*[•\\*\\-\\+]/gm, '  •');\n\n// 5. 불필요한 역슬래시(\\) 제거\ntext = text.replace(/\\\\/g, '');\n\nreturn { output: text };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        1008
+      ],
+      "id": "96196ff4-45d5-41ad-a8a4-06e1db9bba29",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1104,
+        608
+      ],
+      "id": "77c7404b-b3a0-4715-ac0b-bbf560819361",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9SVGFfRRp56b1FFi",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        256,
+        32
+      ],
+      "id": "f9f2bb33-0616-49e9-9a99-1014bc2f4b8a",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9SVGFfRRp56b1FFi",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        144,
+        32
+      ],
+      "id": "1808258a-834b-4d5a-902e-b12700cb673c",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9SVGFfRRp56b1FFi",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        32,
+        32
+      ],
+      "id": "a21a5bdc-6133-43ac-ad0f-11357fb06735",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9SVGFfRRp56b1FFi",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        496,
+        1184
+      ],
+      "id": "86944ccb-034c-428f-9a6f-192c8b28c4b4",
+      "name": "Google Gemini Chat Model4",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9SVGFfRRp56b1FFi",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        816,
+        1168
+      ],
+      "id": "722b432d-58a9-4b0e-b5de-b8e9734fc37b",
+      "name": "Google Gemini Chat Model5",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "9SVGFfRRp56b1FFi",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let text = $input.item.json.output || \"\";\n\n// 1. HTML 예약어 이스케이프 (에러 방지 핵심)\ntext = text.replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\");\n\n// 2. 제목(#) 및 굵게(**) 처리\ntext = text.replace(/^#+ (.*)/gm, '<b>[ $1 ]</b>');\ntext = text.replace(/(?:\\*\\*|\\\\\\*\\\\\\*)(.*?)(?:\\*\\*|\\\\\\*\\\\\\*)/g, '<b>$1</b>');\n\n// 3. 리스트 점 처리 및 불필요한 역슬래시 제거\ntext = text.replace(/^\\s*[•\\*\\-\\+]/gm, '  •');\ntext = text.replace(/\\\\/g, '');\n\nreturn { output: text };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        192
+      ],
+      "id": "135172d5-0ee4-4be8-a74c-f502fa960052",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "jsCode": "let text = $input.item.json.output || \"\";\n\n// 1. HTML 예약어 이스케이프 (에러 방지 핵심)\ntext = text.replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\");\n\n// 2. 제목(#) 및 굵게(**) 처리\ntext = text.replace(/^#+ (.*)/gm, '<b>[ $1 ]</b>');\ntext = text.replace(/(?:\\*\\*|\\\\\\*\\\\\\*)(.*?)(?:\\*\\*|\\\\\\*\\\\\\*)/g, '<b>$1</b>');\n\n// 3. 리스트 점 처리 및 불필요한 역슬래시 제거\ntext = text.replace(/^\\s*[•\\*\\-\\+]/gm, '  •');\ntext = text.replace(/\\\\/g, '');\n\nreturn { output: text };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        352
+      ],
+      "id": "000ede9e-f3a3-4a1e-8d4c-087ed564d502",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "jsCode": "let text = $input.item.json.output || \"\";\n\n// 1. HTML 예약어 이스케이프 (에러 방지 핵심)\ntext = text.replace(/&/g, \"&amp;\").replace(/</g, \"&lt;\").replace(/>/g, \"&gt;\");\n\n// 2. 제목(#) 및 굵게(**) 처리\ntext = text.replace(/^#+ (.*)/gm, '<b>[ $1 ]</b>');\ntext = text.replace(/(?:\\*\\*|\\\\\\*\\\\\\*)(.*?)(?:\\*\\*|\\\\\\*\\\\\\*)/g, '<b>$1</b>');\n\n// 3. 리스트 점 처리 및 불필요한 역슬래시 제거\ntext = text.replace(/^\\s*[•\\*\\-\\+]/gm, '  •');\ntext = text.replace(/\\\\/g, '');\n\nreturn { output: text };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        528
+      ],
+      "id": "962d995f-24c3-478a-9949-45f29c9c3058",
+      "name": "Code in JavaScript4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "날씨 IF": {
+      "main": [
+        [
+          {
+            "node": "Weather API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "여행 IF": {
+      "main": [
+        [
+          {
+            "node": "Travel API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weather API": {
+      "main": [
+        [
+          {
+            "node": "Weather Forecast",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Travel API": {
+      "main": [
+        [
+          {
+            "node": "Travel Set",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Location API": {
+      "main": [
+        [
+          {
+            "node": "Location Set",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weather Set": {
+      "main": [
+        [
+          {
+            "node": "Weather AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Travel Set": {
+      "main": [
+        [
+          {
+            "node": "Travel Al",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Location Set": {
+      "main": [
+        [
+          {
+            "node": "Location AI1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "ALL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ALL": {
+      "main": [
+        [
+          {
+            "node": "Debate AI1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ALL1": {
+      "main": [
+        [
+          {
+            "node": "Weather API1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Travel API1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Location API1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "위치 IF": {
+      "main": [
+        [
+          {
+            "node": "Location API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weather AI": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Travel Al": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weather API1": {
+      "main": [
+        [
+          {
+            "node": "Weather Forecast1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Travel API1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Location API1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Organize AI": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "날씨 IF",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "여행 IF",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "위치 IF",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "ALL1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weather Forecast": {
+      "main": [
+        [
+          {
+            "node": "Weather Set",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weather Forecast1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Debate AI1": {
+      "main": [
+        [
+          {
+            "node": "Organize AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Location AI1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send ALL": {
+      "main": [
+        []
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Send ALL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Weather AI",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Travel Al",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Location AI1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model4": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Debate AI1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Organize AI",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Send Weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Send Travel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript4": {
+      "main": [
+        [
+          {
+            "node": "Send Location",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "7e9c3faa-4e7e-4c8d-bef0-bcd3e07b3123",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e4791dfed7fed1a2dcc7308e6b58671e08764e0ca9fd52110f1e4604e9f8b22d"
+  },
+  "id": "WAWEr02qvmmG9UgV",
+  "tags": []
+}
